@@ -20,6 +20,8 @@ namespace Moryx.Cli.Commands.Tests
             _settings = new TemplateSettings
             {
                 AppName = AppName,
+                Branch = "main",
+                Repository = "https://example.com/templates.git",
                 TargetDirectory = _targetDir,
             };
         }
@@ -90,6 +92,21 @@ namespace Moryx.Cli.Commands.Tests
             var path = doc.Root!.Elements("Project").Single().Attribute("Path")!.Value;
 
             Assert.That(path, Does.Not.Contain('\\'));
+        }
+
+        [Test]
+        public void SlnFile_ShouldUseBackslashesInPath()
+        {
+            var slnFile = Path.Combine(_targetDir, $"{AppName}.sln");
+            File.WriteAllText(slnFile, "Global\nEndGlobal\n");
+
+            var projectFile = Path.Combine(_targetDir, "src", "PencilFactory.Steps", "PencilFactory.Steps.csproj");
+            Directory.CreateDirectory(Path.GetDirectoryName(projectFile)!);
+            File.WriteAllText(projectFile, "<Project />");
+
+            new[] { projectFile }.AddProjectsToSolution(_settings);
+
+            Assert.That(File.ReadAllText(slnFile), Does.Contain(@"""src\PencilFactory.Steps\PencilFactory.Steps.csproj"""));
         }
     }
 }

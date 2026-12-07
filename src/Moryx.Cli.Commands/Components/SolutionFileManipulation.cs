@@ -36,7 +36,8 @@ namespace Moryx.Cli.Commands.Components
             var guid = Guid.NewGuid().ToString("B").ToUpper();
 
             var filename = Path.GetFileNameWithoutExtension(projectFileName);
-            var relativePath = Path.GetRelativePath(targetDirectory, projectFileName);
+            // `.sln` files always use backslashes, regardless of the current OS
+            var relativePath = Path.GetRelativePath(targetDirectory, projectFileName).Replace('/', '\\');
             var str = $"Project(\"{csharpProjectGuid}\") = \"{filename}\", \"{relativePath}\", \"{{{guid}}}\"\nEndProject";
 
             var lines = File.ReadAllLines(solutionFileName);
