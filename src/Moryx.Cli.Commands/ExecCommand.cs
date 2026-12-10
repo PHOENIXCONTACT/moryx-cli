@@ -10,7 +10,11 @@ namespace Moryx.Cli.Commands
         {
             if (options?.Command?.ToLower() == "post-setup")
             {
-                return PostSetup(options);
+                using var httpClient = new HttpClient(new HttpClientHandler
+                {
+                    Proxy = new WebProxy { BypassProxyOnLocal = true }
+                });
+                return PostSetup(options, httpClient);
             }
             else
             {
@@ -18,37 +22,68 @@ namespace Moryx.Cli.Commands
             }
         }
 
-        internal static CommandResult PostSetup(ExecOptions options)
+        internal static CommandResult PostSetup(ExecOptions options, HttpClient httpClient)
         {
-            var httpClient = new HttpClient(new HttpClientHandler
-            {
-                Proxy = new WebProxy { BypassProxyOnLocal = true }
-            });
-
             try
             {
-                for (int i = 0; i < 2; i++)
+                // The first call creates the databases and is the one that is evaluated.
+                // The second call is only a retry, e.g. for databases that depend on others.
+                var createResult = CreateDatabases(options, httpClient);
+                if (createResult != null)
                 {
-                    httpClient.PostAsync($"{options.Endpoint}/databases/createall", null).GetAwaiter().GetResult();
+                    return createResult;
                 }
+                httpClient.PostAsync($"{options.Endpoint}/databases/createall", null).GetAwaiter().GetResult();
 
                 var httpResponse = httpClient.GetAsync($"{options.Endpoint}/modules").GetAwaiter().GetResult();
+                if (!httpResponse.IsSuccessStatusCode)
+                {
+                    return CommandResult.WithError($"Reading modules failed: {(int)httpResponse.StatusCode} {httpResponse.ReasonPhrase}");
+                }
                 var modules = httpResponse.Content.ReadFromJsonAsync<ModuleResponse[]>().GetAwaiter().GetResult();
 
-                if (modules != null) {
-                    var tasks = new List<Task>();
+                if (modules != null)
+                {
+                    var tasks = new List<Task<HttpResponseMessage>>();
                     foreach (var module in modules.Where(m => m.HealthState?.ToLower() == "failure").ToList())
                     {
                         tasks.Add(httpClient.PostAsync($"{options.Endpoint}/modules/{module.Name}/reincarnate", null));
                     }
                     Task.WaitAll(tasks.ToArray());
+
+                    var failed = tasks.Count(t => !t.Result.IsSuccessStatusCode);
+                    if (failed > 0)
+                    {
+                        return CommandResult.WithError($"Restarting {failed} module(s) failed. Check the application log for details.");
+                    }
                 }
-                return CommandResult.IsOk("Created databases and restarted modules.");
+                return CommandResult.IsOk($"Database creation requested and module restart triggered. " +
+                                          $"Check the application log for errors or the databases at {options.Endpoint}/CommandCenter#/databases");
             }
             catch (Exception ex)
             {
                 return CommandResult.WithError(ex.Message);
             }
+        }
+
+        /// <summary>
+        /// MORYX answers 'createall' with status 200 even if a database could not be created.
+        /// The failure is only reported in the body, so it has to be evaluated here.
+        /// </summary>
+        private static CommandResult? CreateDatabases(ExecOptions options, HttpClient httpClient)
+        {
+            var response = httpClient.PostAsync($"{options.Endpoint}/databases/createall", null).GetAwaiter().GetResult();
+            if (!response.IsSuccessStatusCode)
+            {
+                return CommandResult.WithError($"Creating databases failed: {(int)response.StatusCode} {response.ReasonPhrase}");
+            }
+
+            var invocation = response.Content.ReadFromJsonAsync<InvocationResponse>().GetAwaiter().GetResult();
+            if (invocation is { Success: false })
+            {
+                return CommandResult.WithError($"Creating databases failed: {invocation.ErrorMessage}");
+            }
+            return null;
         }
     }
 
@@ -57,5 +92,12 @@ namespace Moryx.Cli.Commands
         public string? Name { get; set; }
 
         public string? HealthState { get; set; }
+    }
+
+    internal class InvocationResponse
+    {
+        public bool Success { get; set; } = true;
+
+        public string? ErrorMessage { get; set; }
     }
 }

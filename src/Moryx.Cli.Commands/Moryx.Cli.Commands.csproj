@@ -15,6 +15,10 @@
 	</ItemGroup>
 
 	<ItemGroup>
+	  <InternalsVisibleTo Include="Moryx.Cli.Commands.Tests" />
+	</ItemGroup>
+
+	<ItemGroup>
 	  <ProjectReference Include="..\Moryx.Cli.Config\Moryx.Cli.Config.csproj" />
 	  <ProjectReference Include="..\Moryx.Cli.Templates\Moryx.Cli.Templates.csproj" />
 	</ItemGroup>
