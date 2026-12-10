@@ -28,20 +28,25 @@ namespace Moryx.Cli.Templates
 
         public static int ExecCommandLine(string command, Action<string> onStatus)
         {
-            var (fileName, arguments) = RuntimeInformation.IsOSPlatform(OSPlatform.Windows)
-                ? ("cmd.exe", "/c " + command)
-                : ("/bin/sh", "-c " + command);
-
-            var process = new Process
+            var startInfo = new ProcessStartInfo
             {
-                StartInfo = new ProcessStartInfo
-                {
-                    WindowStyle = ProcessWindowStyle.Hidden,
-                    FileName = fileName,
-                    Arguments = arguments,
-                    RedirectStandardOutput = true,
-                },
+                WindowStyle = ProcessWindowStyle.Hidden,
+                RedirectStandardOutput = true,
             };
+            if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+            {
+                startInfo.FileName = "cmd.exe";
+                startInfo.Arguments = "/c " + command;
+            }
+            else
+            {
+                // `sh -c` expects the whole command as one single argument
+                startInfo.FileName = "/bin/sh";
+                startInfo.ArgumentList.Add("-c");
+                startInfo.ArgumentList.Add(command);
+            }
+
+            var process = new Process { StartInfo = startInfo };
             process.OutputDataReceived += (sender, e) =>
             {
                 if (e.Data != null)
