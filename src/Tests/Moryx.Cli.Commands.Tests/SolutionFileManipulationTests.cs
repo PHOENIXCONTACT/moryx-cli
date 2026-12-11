@@ -1,3 +1,4 @@
+using Moq;
 using Moryx.Cli.Commands.Extensions;
 using Moryx.Cli.Templates.Models;
 using System.Xml.Linq;
@@ -7,7 +8,7 @@ namespace Moryx.Cli.Commands.Tests
     public class SolutionFileManipulationTests
     {
         private string _targetDir = "";
-        private TemplateSettings _settings = null!;
+        private Mock<TemplateSettings> _settingsMock;
 
         private const string AppName = "PencilFactory";
 
@@ -17,13 +18,9 @@ namespace Moryx.Cli.Commands.Tests
             _targetDir = Path.Combine(Path.GetTempPath(), $"moryx_slntest_{Path.GetRandomFileName()}");
             Directory.CreateDirectory(_targetDir);
 
-            _settings = new TemplateSettings
-            {
-                AppName = AppName,
-                Branch = "main",
-                Repository = "https://example.com/templates.git",
-                TargetDirectory = _targetDir,
-            };
+            _settingsMock = new Mock<TemplateSettings>();
+            _settingsMock.Object.TargetDirectory = _targetDir;
+            _settingsMock.Object.AppName = AppName;
         }
 
         [TearDown]
@@ -43,7 +40,7 @@ namespace Moryx.Cli.Commands.Tests
             Directory.CreateDirectory(Path.GetDirectoryName(projectFile)!);
             File.WriteAllText(projectFile, "<Project />");
 
-            new[] { projectFile }.AddProjectsToSolution(_settings);
+            new[] { projectFile }.AddProjectsToSolution(_settingsMock.Object);
 
             var doc = XDocument.Load(slnxFile);
             var projectElements = doc.Root!.Elements("Project").ToList();
@@ -68,7 +65,7 @@ namespace Moryx.Cli.Commands.Tests
             Directory.CreateDirectory(Path.GetDirectoryName(projectFile)!);
             File.WriteAllText(projectFile, "<Project />");
 
-            new[] { projectFile }.AddProjectsToSolution(_settings);
+            new[] { projectFile }.AddProjectsToSolution(_settingsMock.Object);
 
             var content = File.ReadAllText(slnFile);
 
@@ -86,7 +83,7 @@ namespace Moryx.Cli.Commands.Tests
             Directory.CreateDirectory(Path.GetDirectoryName(projectFile)!);
             File.WriteAllText(projectFile, "<Project />");
 
-            new[] { projectFile }.AddProjectsToSolution(_settings);
+            new[] { projectFile }.AddProjectsToSolution(_settingsMock.Object);
 
             var doc = XDocument.Load(slnxFile);
             var path = doc.Root!.Elements("Project").Single().Attribute("Path")!.Value;

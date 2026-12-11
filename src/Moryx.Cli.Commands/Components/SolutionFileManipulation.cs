@@ -1,6 +1,8 @@
 ﻿using Moryx.Cli.Templates.Models;
+using System.Runtime.CompilerServices;
 using System.Xml.Linq;
 
+[assembly: InternalsVisibleToAttribute("Moryx.Cli.Commands.Tests")]
 namespace Moryx.Cli.Commands.Components
 {
     internal class SolutionFileManipulation
@@ -36,8 +38,7 @@ namespace Moryx.Cli.Commands.Components
             var guid = Guid.NewGuid().ToString("B").ToUpper();
 
             var filename = Path.GetFileNameWithoutExtension(projectFileName);
-            // `.sln` files always use backslashes, regardless of the current OS
-            var relativePath = Path.GetRelativePath(targetDirectory, projectFileName).Replace('/', '\\');
+            var relativePath = Path.GetRelativePath(targetDirectory, projectFileName);
             var str = $"Project(\"{csharpProjectGuid}\") = \"{filename}\", \"{relativePath}\", \"{{{guid}}}\"\nEndProject";
 
             var lines = File.ReadAllLines(solutionFileName);
