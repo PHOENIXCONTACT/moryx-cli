@@ -1,6 +1,8 @@
 ﻿using Moryx.Cli.Templates.Models;
+using System.Runtime.CompilerServices;
 using System.Xml.Linq;
 
+[assembly: InternalsVisibleToAttribute("Moryx.Cli.Commands.Tests")]
 namespace Moryx.Cli.Commands.Components
 {
     internal class SolutionFileManipulation
